@@ -10,6 +10,27 @@ services:
       - "5432:5432"
     volumes:
       - fundmatch-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fundmatch -d fundmatch"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Runs golang-migrate migrations once the DB is healthy.
+  migrate:
+    image: migrate/migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./migrations:/migrations
+    command:
+      - "-path"
+      - "/migrations"
+      - "-database"
+      - "postgres://fundmatch:devpassword@db:5432/fundmatch?sslmode=disable"
+      - "up"
+    restart: "no"
 
 volumes:
   fundmatch-pgdata:
