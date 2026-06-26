@@ -1,5 +1,6 @@
 package fund
 
+// Fund represents a fund in the system.
 type Fund struct {
 	ID              int      `json:"id"`
 	Name            string   `json:"name"`
