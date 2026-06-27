@@ -2,8 +2,10 @@ package fund
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -34,6 +36,7 @@ func (r *Repository) Create(ctx context.Context, f Fund) (Fund, error) {
 	return f, nil
 }
 
+// List returns all funds in the database, sorted by ID.
 func (r *Repository) List(ctx context.Context) ([]Fund, error) {
 	const query = `
 		SELECT id, name, vintage_year, strategy, asset_class, industry,
@@ -62,4 +65,26 @@ func (r *Repository) List(ctx context.Context) ([]Fund, error) {
 		return nil, fmt.Errorf("error scanning rows: %w", err)
 	}
 	return funds, nil
+}
+
+var ErrNotFound = errors.New("fund not found")
+
+// GetByID returns a Fund struct from the database using fund id.
+func (r *Repository) GetByID(ctx context.Context, id int) (Fund, error) {
+	const query = `
+		SELECT id, name, vintage_year, strategy, asset_class, industry,
+			fund_size, geographic_focus
+		FROM funds
+		WHERE id = $1`
+
+	var f Fund
+	err := r.db.QueryRow(ctx, query, id).Scan(&f.ID, &f.Name, &f.VintageYear, &f.Strategy, &f.AssetClass,
+		&f.Industry, &f.FundSize, &f.GeographicFocus)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Fund{}, ErrNotFound
+	}
+	if err != nil {
+		return Fund{}, fmt.Errorf("error getting fund: %w", err)
+	}
+	return f, nil
 }
