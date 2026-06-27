@@ -31,6 +31,8 @@ func main() {
 	}
 	log.Println("connected to database")
 
+	fundRepo := fund.NewRepository(pool)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -38,6 +40,36 @@ func main() {
 	})
 
 	mux.HandleFunc("POST /score", scoreHandler)
+	mux.HandleFunc("POST /funds", func(w http.ResponseWriter, r *http.Request) {
+		var f fund.Fund
+		if err := json.NewDecoder(r.Body).Decode(&f); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+
+		created, err := fundRepo.Create(r.Context(), f)
+		if err != nil {
+			http.Error(
+				w,
+				err.Error(),
+				http.StatusInternalServerError,
+			)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(created)
+	})
+	mux.HandleFunc("GET /funds", func(w http.ResponseWriter, r *http.Request) {
+		listed, err := fundRepo.List(r.Context())
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(listed)
+	})
 
 	log.Println("Listening on http://localhost:8080")
 	if err := http.ListenAndServe(":8080", mux); err != nil {
