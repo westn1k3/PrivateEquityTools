@@ -2,6 +2,7 @@ package scoring
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/westn1k3/fundmatch/internal/fund"
 	"github.com/westn1k3/fundmatch/internal/user"
@@ -57,7 +58,7 @@ func Score(f fund.Fund, p user.Preferences) (float64, error) {
 	// Fund Size score
 	score += rangeScore(*f.FundSize, *p.FundSizeMin, *p.FundSizeMax) * w.FundSize
 
-	return score, nil
+	return math.Round(score*100) / 100, nil
 }
 
 func allFundCharacteristicsAreSet(f fund.Fund) bool {
@@ -122,9 +123,14 @@ func categoryScore(fundValue string, userValues []string) float64 {
 	return 0.0
 }
 
-func rangeScore(fundValue, min, max float64) float64 {
-	if min <= fundValue && fundValue <= max {
+func rangeScore(fundValue, minValue, maxValue float64) float64 {
+	if minValue <= fundValue && fundValue <= maxValue {
 		return 1.0
+	}
+	window := maxValue - minValue
+	distance := min(math.Abs(minValue-fundValue), math.Abs(maxValue-fundValue))
+	if window != 0 {
+		return max(0.0, min(1-distance/window, 1.0))
 	}
 	return 0.0
 }
